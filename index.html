@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Q7K9X2 — Latihan Psikotes Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo">Q7</div>
+        <div>
+          <div class="brand-title">Q7K9X2 Lab</div>
+          <div class="brand-sub">Latihan Psikotes Online</div>
+        </div>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Utama</div>
+        <button class="nav-btn active" data-route="dashboard">
+          <span class="nav-icon">📊</span> Dashboard &amp; Analitik
+        </button>
+        <button class="nav-btn" data-route="tryout">
+          <span class="nav-icon">⏱️</span> Simulasi Full Tryout
+          <span class="nav-badge">UJIAN</span>
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Subtes Kognitif &amp; Kecepatan</div>
+        <button class="nav-btn" data-route="analytical">
+          <span class="nav-icon">⚖️</span> Penalaran Analitis
+        </button>
+        <button class="nav-btn" data-route="number-order">
+          <span class="nav-icon">🔢</span> Urutan Angka &amp; Selisih
+        </button>
+        <button class="nav-btn" data-route="letter-pairs">
+          <span class="nav-icon">Aa</span> Pasangan Huruf
+        </button>
+        <button class="nav-btn" data-route="odd-even">
+          <span class="nav-icon">±</span> Ganjil Genap Cepat
+        </button>
+        <button class="nav-btn" data-route="arithmetic">
+          <span class="nav-icon">∑</span> Tes Hitungan &amp; Deret
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Spasial &amp; Pola Lanjutan</div>
+        <button class="nav-btn" data-route="hidden-patterns">
+          <span class="nav-icon">🧩</span> Pola Gambar (Hidden)
+          <span class="nav-badge new">SUPER ADV</span>
+        </button>
+        <button class="nav-btn" data-route="spatial-assembly">
+          <span class="nav-icon">📐</span> Gabungan Gambar
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Kepribadian &amp; Sikap</div>
+        <button class="nav-btn" data-route="personality">
+          <span class="nav-icon">🎯</span> Tes Kepribadian
+          <span class="nav-badge">PANDUAN</span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="theme-toggle" id="themeToggleBtn">🌙 Mode Gelap</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn">☰</button>
+          <div>
+            <div class="page-title" id="topbarTitle">Dashboard Latihan Psikotes</div>
+            <div class="page-subtitle" id="topbarSubtitle">Kognitif, Kecepatan, Spasial &amp; Kepribadian</div>
+          </div>
+        </div>
+        <div class="topbar-stats">
+          <div class="pill-stat"><span class="dot"></span> <span id="topTotalQ">0</span> Soal Dikerjakan</div>
+          <div class="pill-stat">🎯 Akurasi: <span id="topAvgAcc">0%</span></div>
+        </div>
+      </header>
+
+      <main class="content-container" id="appRoot"></main>
+    </div>
+  </div>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/mod-analytical.js"></script>
+  <script defer src="js/mod-number-order.js"></script>
+  <script defer src="js/mod-letter-pairs.js"></script>
+  <script defer src="js/mod-odd-even.js"></script>
+  <script defer src="js/mod-arithmetic.js"></script>
+  <script defer src="js/mod-hidden-patterns.js"></script>
+  <script defer src="js/mod-spatial-assembly.js"></script>
+  <script defer src="js/mod-personality.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
