@@ -1,9 +1,11 @@
-/* Module 1: Penalaran Analitis (Perbandingan — GIA Reasoning & Rantai 3-4 Orang) */
+/* Module 1: Penalaran Analitis (Perbandingan — Unlimited Generator) */
 (function () {
   const NAMES = [
     'Andi', 'Budi', 'Citra', 'Dina', 'Eko', 'Fajar', 'Gita', 'Hendra',
     'Intan', 'Joko', 'Karina', 'Lutfi', 'Maya', 'Nadia', 'Omar', 'Putri',
-    'Raka', 'Sinta', 'Taufik', 'Vina', 'Wawan', 'Yuni', 'Zaki', 'Rina'
+    'Raka', 'Sinta', 'Taufik', 'Vina', 'Wawan', 'Yuni', 'Zaki', 'Rina',
+    'Arif', 'Bayu', 'Dewi', 'Farhan', 'Galih', 'Hana', 'Ilham', 'Kiki',
+    'Laras', 'Naufal', 'Rendy', 'Sari', 'Tegar', 'Umar', 'Vera', 'Yoga'
   ];
 
   const DIMENSIONS = [
@@ -16,7 +18,13 @@
     { high: 'lebih jauh', low: 'lebih dekat', superHigh: 'paling jauh', superLow: 'paling dekat', label: 'Jarak', subjectPrefix: 'Rumah ' },
     { high: 'lebih rajin', low: 'lebih malas', superHigh: 'paling rajin', superLow: 'paling malas', label: 'Kerajinan' },
     { high: 'lebih pintar', low: 'kurang pintar', superHigh: 'paling pintar', superLow: 'paling kurang pintar', label: 'Nilai' },
-    { high: 'lebih luas', low: 'lebih sempit', superHigh: 'paling luas', superLow: 'paling sempit', label: 'Luas', subjectPrefix: 'Ruang ' }
+    { high: 'lebih luas', low: 'lebih sempit', superHigh: 'paling luas', superLow: 'paling sempit', label: 'Luas', subjectPrefix: 'Ruang ' },
+    { high: 'lebih panjang', low: 'lebih pendek', superHigh: 'paling panjang', superLow: 'paling pendek', label: 'Panjang', subjectPrefix: 'Tali ' },
+    { high: 'lebih tebal', low: 'lebih tipis', superHigh: 'paling tebal', superLow: 'paling tipis', label: 'Ketebalan', subjectPrefix: 'Buku ' },
+    { high: 'lebih terang', low: 'lebih redup', superHigh: 'paling terang', superLow: 'paling redup', label: 'Cahaya', subjectPrefix: 'Lampu ' },
+    { high: 'lebih dalam', low: 'lebih dangkal', superHigh: 'paling dalam', superLow: 'paling dangkal', label: 'Kedalaman', subjectPrefix: 'Kolam ' },
+    { high: 'lebih panas', low: 'lebih dingin', superHigh: 'paling panas', superLow: 'paling dingin', label: 'Suhu', subjectPrefix: 'Air ' },
+    { high: 'lebih keras', low: 'lebih lunak', superHigh: 'paling keras', superLow: 'paling lunak', label: 'Kekerasan', subjectPrefix: 'Benda ' }
   ];
 
   function pickUnique(arr, n) {
@@ -30,7 +38,6 @@
   }
 
   function generateQuestion(difficulty) {
-    // difficulty: 'standard' | 'negasi' | 'rantai' | 'campuran'
     let mode = difficulty;
     if (mode === 'campuran') {
       const r = Math.random();
@@ -47,10 +54,8 @@
       const firstIsHigher = Math.random() < 0.5;
       const phrase = firstIsHigher ? dim.high : dim.low;
       const statement = `${s1} ${phrase} daripada ${s2}.`;
-
       const higher = firstIsHigher ? s1 : s2;
       const lower = firstIsHigher ? s2 : s1;
-
       const askHigh = Math.random() < 0.5;
       const question = `Siapa/mana yang ${askHigh ? dim.high : dim.low}?`;
       const answer = askHigh ? higher : lower;
@@ -63,7 +68,7 @@
         question,
         options,
         correctIndex: options.indexOf(answer),
-        explanation: `Dari pernyataan "${statement}", urutan ${dim.label.toLowerCase()} adalah: ${higher} (${dim.high}) > ${lower} (${dim.low}). Maka yang ${askHigh ? dim.high : dim.low} adalah **${answer}**.`
+        explanation: `Dari "${statement}", urutan ${dim.label.toLowerCase()}: ${higher} > ${lower}. Maka yang ${askHigh ? dim.high : dim.low} adalah **${answer}**.`
       };
     }
 
@@ -71,9 +76,6 @@
       const [n1, n2] = pickUnique(NAMES, 2);
       const s1 = pref + n1;
       const s2 = pref + n2;
-      // "A tidak lebih ringan dari B" -> A is heavier (higher)
-      // "A tidak lebih berat dari B" -> A is lighter (lower)
-      // "A tidak seberat B" -> A is lighter (lower)
       const variants = [
         { stmt: `${s1} tidak ${dim.low} daripada ${s2}.`, higher: s1, lower: s2, note: `"tidak ${dim.low}" berarti "${dim.high}"` },
         { stmt: `${s1} tidak ${dim.high} daripada ${s2}.`, higher: s2, lower: s1, note: `"tidak ${dim.high}" berarti "${dim.low}"` },
@@ -88,35 +90,29 @@
 
       return {
         type: 'negasi',
-        badge: 'Inversi & Negasi (Advanced)',
+        badge: 'Inversi & Negasi',
         statement: v.stmt,
         question,
         options,
         correctIndex: options.indexOf(answer),
-        explanation: `Ubah negasi terlebih dahulu: ${v.note}. Urutan: ${v.higher} > ${v.lower}. Jadi jawabannya **${answer}**.`
+        explanation: `Ubah negasi: ${v.note}. Urutan: ${v.higher} > ${v.lower}. Jawabannya **${answer}**.`
       };
     }
 
-    // mode === 'rantai' (3 or 4 subjects)
-    const count = Math.random() < 0.55 ? 3 : 4;
+    const count = Math.random() < 0.5 ? 3 : 4;
     const rawNames = pickUnique(NAMES, count);
-    const ordered = rawNames.map((n) => pref + n); // index 0 = highest, last = lowest
+    const ordered = rawNames.map((n) => pref + n);
 
-    // Build clues connecting adjacent elements in shuffled order
     const clues = [];
     for (let i = 0; i < count - 1; i++) {
       const a = ordered[i];
       const b = ordered[i + 1];
-      const pattern = Math.floor(Math.random() * 3);
-      if (pattern === 0) {
-        clues.push(`${a} ${dim.high} daripada ${b}.`);
-      } else if (pattern === 1) {
-        clues.push(`${b} ${dim.low} daripada ${a}.`);
-      } else {
-        clues.push(`${b} tidak ${dim.high} daripada ${a}.`);
-      }
+      const pattern = Math.floor(Math.random() * 4);
+      if (pattern === 0) clues.push(`${a} ${dim.high} daripada ${b}.`);
+      else if (pattern === 1) clues.push(`${b} ${dim.low} daripada ${a}.`);
+      else if (pattern === 2) clues.push(`${b} tidak ${dim.high} daripada ${a}.`);
+      else clues.push(`${a} tidak ${dim.low} daripada ${b}.`);
     }
-    // Shuffle clues so user must assemble the chain
     clues.sort(() => Math.random() - 0.5);
     const statement = clues.join(' ');
 
@@ -137,16 +133,14 @@
     }
 
     const options = ordered.slice().sort(() => Math.random() - 0.5);
-    const chainStr = ordered.join(' > ');
-
     return {
       type: 'rantai',
-      badge: 'Rantai Analitis (Lanjutan)',
+      badge: `Rantai Analitis (${count} Subjek)`,
       statement,
       question,
       options,
       correctIndex: options.indexOf(answer),
-      explanation: `Susun urutan dari yang ${dim.superHigh} ke ${dim.superLow}: **${chainStr}**. Maka jawabannya adalah **${answer}**.`
+      explanation: `Urutan dari ${dim.superHigh} ke ${dim.superLow}: **${ordered.join(' > ')}**. Jawabannya **${answer}**.`
     };
   }
 
@@ -154,13 +148,13 @@
     id: 'analytical',
     name: 'Penalaran Analitis (Perbandingan)',
     shortName: 'Penalaran Analitis',
-    description: 'Latihan perbandingan berat/tinggi/kecepatan/usia, negasi ganda, rantai 3–4 orang, dan Mode Memori 2-Tahap.',
+    description: 'Generator tak terbatas perbandingan berat/tinggi/kecepatan/usia/jarak, negasi ganda, rantai 3–4 orang, dan Mode Memori 2-Tahap.',
     generateQuestion,
     tips: [
       'Ubah langsung pernyataan ke panah mental: simpan hanya siapa yang "LEBIH" di kepala.',
-      'Pada Mode Memori GIA (2-Tahap), klik "Lihat Pertanyaan" segera setelah Anda yakin siapa yang lebih tinggi/berat.',
+      'Pada Mode Memori (2-Tahap), tekan Space segera setelah paham siapa yang lebih besar/tinggi.',
       'Waspadai kalimat negasi ("tidak lebih ringan" = lebih berat).',
-      'Untuk rantai 3–4 orang, susun inisial vertikal di kertas coretan agar tidak tertukar.'
+      'Dalam Mode Kejar Waktu, jaga akurasi tinggi — tebakan asal mengurangi skor bersih!'
     ]
   };
 })();

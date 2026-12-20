@@ -385,17 +385,270 @@
     });
   }
 
+  // ==================== INFINITE PROCEDURAL SPATIAL ASSEMBLY GENERATOR ====================
+  // Generates mathematically exact 4x4 grid-based polyomino + beveled triangle assemblies!
+  // Every cell (r, c) on a 4x4 grid (size 16px, origin 18,18) is either a full square or a half-square triangle!
+  function cellToPts(r, c, shapeKind) {
+    const x = 18 + c * 16, y = 18 + r * 16, s = 16;
+    if (shapeKind === 'tl') return [[x, y], [x + s, y], [x, y + s]];
+    if (shapeKind === 'tr') return [[x, y], [x + s, y], [x + s, y + s]];
+    if (shapeKind === 'br') return [[x + s, y], [x + s, y + s], [x, y + s]];
+    if (shapeKind === 'bl') return [[x, y], [x + s, y + s], [x, y + s]];
+    return [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
+  }
+
+  function cellsKey(cellList) {
+    return cellList.map(([r, c, k]) => `${r},${c},${k || 'sq'}`).sort().join('|');
+  }
+
+  // Canonical rotation-invariant signature (so no distractor accidentally equals a rotated copy of the answer!)
+  function rotateCell90([r, c, k]) {
+    const rotK = { sq: 'sq', tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' };
+    return [c, 3 - r, rotK[k || 'sq']];
+  }
+
+  function normalizeGrid(cells) {
+    const minR = Math.min(...cells.map((x) => x[0]));
+    const minC = Math.min(...cells.map((x) => x[1]));
+    return cells.map(([r, c, k]) => [r - minR, c - minC, k || 'sq']);
+  }
+
+  function canonicalSignature(cells) {
+    let cur = cells.map(([r, c, k]) => [r, c, k || 'sq']);
+    const sigs = [];
+    for (let i = 0; i < 4; i++) {
+      sigs.push(cellsKey(normalizeGrid(cur)));
+      cur = cur.map(rotateCell90);
+    }
+    return sigs.sort()[0];
+  }
+
+  // Merge a contiguous subset of grid cells into a single clean piece SVG (preserving exact scale!)
+  function renderGridPiece(cells, rotDeg, colorIdx, showColors) {
+    const fill = showColors ? PIECE_COLORS[colorIdx % PIECE_COLORS.length] : '#e2e8f0';
+    const fillOp = showColors ? '0.84' : '1';
+    // Compute bounding box center of this piece
+    let minX = 999, maxX = -999, minY = 999, maxY = -999;
+    cells.forEach(([r, c]) => {
+      const x = 18 + c * 16, y = 18 + r * 16;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x + 16);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y + 16);
+    });
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const dx = 50 - cx, dy = 50 - cy;
+    let back = `<g transform="translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${rotDeg} ${cx.toFixed(1)} ${cy.toFixed(1)})">`;
+    let front = `<g transform="translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${rotDeg} ${cx.toFixed(1)} ${cy.toFixed(1)})">`;
+    cells.forEach(([r, c, k]) => {
+      const pts = ptsToStr(cellToPts(r, c, k));
+      back += `<polygon points="${pts}" fill="${INK}" stroke="${INK}" stroke-width="5.2" stroke-linejoin="round"/>`;
+      front += `<polygon points="${pts}" fill="${fill}" fill-opacity="${fillOp}" stroke="${fill}" stroke-width="0.7" stroke-linejoin="round"/>`;
+    });
+    back += `</g>`;
+    front += `</g>`;
+    const lbl = showColors ? `<text x="50" y="55" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff" stroke="${INK}" stroke-width="0.4" font-family="monospace">${colorIdx + 1}</text>` : '';
+    return `<svg viewBox="0 0 100 100" width="76" height="76" xmlns="http://www.w3.org/2000/svg">${back}${front}${lbl}</svg>`;
+  }
+
+  function renderGridComposite(pieceGroups, outerRot, showColors) {
+    const allCells = [];
+    pieceGroups.forEach((g, gIdx) => g.forEach((c) => allCells.push({ cell: c, gIdx })));
+    // Center bounding box
+    let minX = 999, maxX = -999, minY = 999, maxY = -999;
+    allCells.forEach(({ cell: [r, c] }) => {
+      const x = 18 + c * 16, y = 18 + r * 16;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x + 16);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y + 16);
+    });
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const dx = 50 - cx, dy = 50 - cy;
+
+    let back = `<g transform="translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${outerRot} ${cx.toFixed(1)} ${cy.toFixed(1)})">`;
+    let front = `<g transform="translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${outerRot} ${cx.toFixed(1)} ${cy.toFixed(1)})">`;
+    if (showColors) {
+      pieceGroups.forEach((g, gIdx) => {
+        const col = PIECE_COLORS[gIdx % PIECE_COLORS.length];
+        g.forEach(([r, c, k]) => {
+          const pts = ptsToStr(cellToPts(r, c, k));
+          back += `<polygon points="${pts}" fill="${INK}" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round"/>`;
+          front += `<polygon points="${pts}" fill="${col}" fill-opacity="0.86" stroke="${col}" stroke-width="0.6" stroke-linejoin="round"/>`;
+        });
+      });
+    } else {
+      allCells.forEach(({ cell: [r, c, k] }) => {
+        const pts = ptsToStr(cellToPts(r, c, k));
+        back += `<polygon points="${pts}" fill="${INK}" stroke="${INK}" stroke-width="5.2" stroke-linejoin="round"/>`;
+        front += `<polygon points="${pts}" fill="#e2e8f0" stroke="#e2e8f0" stroke-width="0.7" stroke-linejoin="round"/>`;
+      });
+    }
+    back += `</g>`;
+    front += `</g>`;
+    return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">${back}${front}</svg>`;
+  }
+
+  function generateProceduralSpatial() {
+    const rInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    // Grow a connected polyomino of 7..9 square cells inside 4x4 grid, then optionally bevel 1-2 outer corners into triangles!
+    const targetSize = rInt(7, 9);
+    const chosen = [[rInt(1, 2), rInt(1, 2)]];
+    const has = (r, c) => chosen.some(([a, b]) => a === r && b === c);
+
+    while (chosen.length < targetSize) {
+      const [br, bc] = chosen[rInt(0, chosen.length - 1)];
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]].sort(() => Math.random() - 0.5);
+      for (const [dr, dc] of dirs) {
+        const nr = br + dr, nc = bc + dc;
+        if (nr >= 0 && nr < 4 && nc >= 0 && nc < 4 && !has(nr, nc)) {
+          chosen.push([nr, nc]);
+          break;
+        }
+      }
+    }
+
+    // Partition chosen cells into 3 connected pieces (size 2..4 each)
+    const pieceCount = targetSize >= 8 ? 3 : 3;
+    const unassigned = chosen.map((c) => [c[0], c[1], 'sq']);
+    // Greedy connected BFS splitting
+    const pieces = [];
+    const pool = unassigned.slice();
+    for (let p = 0; p < pieceCount - 1 && pool.length > 2; p++) {
+      const want = Math.max(2, Math.floor(pool.length / (pieceCount - p)));
+      const seed = pool.shift();
+      const group = [seed];
+      while (group.length < want && pool.length > 1) {
+        const idx = pool.findIndex(([r, c]) => group.some(([gr, gc]) => Math.abs(gr - r) + Math.abs(gc - c) === 1));
+        if (idx === -1) break;
+        group.push(pool.splice(idx, 1)[0]);
+      }
+      pieces.push(group);
+    }
+    if (pool.length) pieces.push(pool);
+
+    // Ensure every piece is non-empty and add 1 beveled triangle piece on an adjacent empty edge 50% of the time!
+    const allSq = pieces.flat();
+    if (Math.random() < 0.55) {
+      const empties = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (!allSq.some(([a, b]) => a === r && b === c)) {
+            if (allSq.some(([a, b]) => a === r && b === c - 1)) empties.push([r, c, 'bl']);
+            else if (allSq.some(([a, b]) => a === r && b === c + 1)) empties.push([r, c, 'br']);
+            else if (allSq.some(([a, b]) => a === r - 1 && b === c)) empties.push([r, c, 'tl']);
+            else if (allSq.some(([a, b]) => a === r + 1 && b === c)) empties.push([r, c, 'tr']);
+          }
+        }
+      }
+      if (empties.length) {
+        pieces.push([empties[rInt(0, empties.length - 1)]]);
+      }
+    }
+
+    const fullCells = pieces.flat();
+    const trueSig = canonicalSignature(fullCells);
+    const outerRot = [0, 90, 180, 270][rInt(0, 3)];
+    const trayRots = pieces.map(() => [0, 90, 180, 270][rInt(0, 3)]);
+
+    // Generate 4 GUARANTEED rotation-distinct distractors!
+    const usedSigs = new Set([trueSig]);
+    const distractorSvgs = [];
+
+    // Distractor 1: Horizontal mirror (catches chiral flip trap!)
+    const flipK = { sq: 'sq', tl: 'tr', tr: 'tl', bl: 'br', br: 'bl' };
+    const mirrored = fullCells.map(([r, c, k]) => [r, 3 - c, flipK[k || 'sq']]);
+    const mirSig = canonicalSignature(mirrored);
+    if (!usedSigs.has(mirSig)) {
+      usedSigs.add(mirSig);
+      distractorSvgs.push(renderGridComposite([mirrored], [0, 90, 180, 270][rInt(0, 3)], false));
+    }
+
+    // Mutate 1 cell (add, remove, or shift an outer cell) until we have 4 unique distractors
+    let attempts = 0;
+    while (distractorSvgs.length < 4 && attempts < 120) {
+      attempts++;
+      const mut = fullCells.map((x) => x.slice());
+      const action = attempts % 3;
+      if (action === 0 && mut.length > 5) {
+        // Remove 1 cell and add an adjacent empty cell elsewhere
+        mut.splice(rInt(0, mut.length - 1), 1);
+      } else if (action === 1) {
+        // Add an adjacent empty cell
+        const [br, bc] = mut[rInt(0, mut.length - 1)];
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]].sort(() => Math.random() - 0.5);
+        for (const [dr, dc] of dirs) {
+          const nr = br + dr, nc = bc + dc;
+          if (nr >= 0 && nr < 4 && nc >= 0 && nc < 4 && !mut.some(([a, b]) => a === nr && b === nc)) {
+            mut.push([nr, nc, 'sq']);
+            break;
+          }
+        }
+      } else {
+        // Move 1 cell to a different adjacent empty spot
+        const rmIdx = rInt(0, mut.length - 1);
+        const removed = mut.splice(rmIdx, 1)[0];
+        const [br, bc] = mut[rInt(0, mut.length - 1)];
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]].sort(() => Math.random() - 0.5);
+        for (const [dr, dc] of dirs) {
+          const nr = br + dr, nc = bc + dc;
+          if (nr >= 0 && nr < 4 && nc >= 0 && nc < 4 && !mut.some(([a, b]) => a === nr && b === nc) && (nr !== removed[0] || nc !== removed[1])) {
+            mut.push([nr, nc, removed[2]]);
+            break;
+          }
+        }
+      }
+      const sig = canonicalSignature(mut);
+      if (!usedSigs.has(sig)) {
+        usedSigs.add(sig);
+        distractorSvgs.push(renderGridComposite([mut], [0, 90, 180, 270][rInt(0, 3)], false));
+      }
+    }
+
+    const correctPlain = renderGridComposite(pieces, outerRot, false);
+    const correctColored = renderGridComposite(pieces, outerRot, true);
+
+    const tagged = [{ svg: correctPlain, isCorrect: true }].concat(
+      distractorSvgs.slice(0, 4).map((svg) => ({ svg, isCorrect: false }))
+    );
+    for (let i = tagged.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+    }
+
+    return {
+      id: `sa-proc-${Date.now()}-${rInt(100, 9999)}`,
+      title: `Komposisi Blok Geometris (${pieces.length} Keping)`,
+      level: pieces.length >= 4 ? 'Super Advanced' : 'Advanced',
+      hint: `Gabungkan ${pieces.length} kepingan secara presisi (hasil akhir diputar ${outerRot}° searah jarum jam; waspadai jebakan pencerminan dan perbedaan luas 1 kotak!).`,
+      pieces,
+      outerRot,
+      piecesHtmlPlain: pieces.map((g, i) => renderGridPiece(g, trayRots[i], i, false)).join(''),
+      piecesHtmlColored: pieces.map((g, i) => renderGridPiece(g, trayRots[i], i, true)).join(''),
+      options: tagged.map((t) => t.svg),
+      correctIndex: tagged.findIndex((t) => t.isCorrect),
+      correctSvgColored: correctColored
+    };
+  }
+
+  function createStream() {
+    const curated = buildPuzzleSet().sort(() => Math.random() - 0.5);
+    let idx = 0;
+    return function next() {
+      if (idx < curated.length) return curated[idx++];
+      return generateProceduralSpatial();
+    };
+  }
+
   window.ModSpatialAssembly = {
     id: 'spatial-assembly',
     name: 'Abstraksi Non-Verbal (Gabungan Gambar)',
     shortName: 'Gabungan Gambar',
-    description: 'Latihan TIKI-T Gabungan Bagian: gabungkan 3–4 potongan geometris di bagian atas (boleh digeser/diputar, tanpa diubah ukuran) menjadi 1 bentuk utuh yang tepat di opsi A–E.',
+    description: '12 soal geometris kurasi + Generator Tak Terbatas Gabungan Bagian: gabungkan 3–4 potongan di atas (boleh digeser/diputar) menjadi 1 bentuk utuh di opsi A–E.',
     buildPuzzleSet,
+    generateProceduralSpatial,
+    createStream,
     tips: [
       'Cari potongan TERBESAR atau yang bersudut paling unik (misal sudut lancip 45° atau sisi terpanjang) sebagai jangkar!',
-      'Hitung jumlah tonjolan/puncak dan cek simetri — jika potongan tidak simetris, segera eliminasi opsi yang terlalu simetris.',
-      'Waspadai jebakan PENCERMINAN (mirror trap seperti Z vs S) dan jebakan ukuran proporsi!',
-      'Setelah menjawab, klik "Lihat Warna Potongan" untuk melihat persis bagaimana tiap kepingan menyatu.'
+      'Hitung total luas / tonjolan dan cek simetri — jika potongan tidak simetris, waspadai jebakan pencerminan (mirror)!',
+      'Gunakan shortcut keyboard A–E atau 1–5 untuk menjawab cepat saat Mode Kejar Waktu.',
+      'Di Mode Belajar, aktifkan "Highlight Warna Potongan" untuk melihat persis bagaimana tiap keping menyatu.'
     ]
   };
 })();

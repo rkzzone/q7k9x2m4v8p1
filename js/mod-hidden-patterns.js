@@ -1801,271 +1801,603 @@
     }
   ];
 
-  // Procedural Hidden Pattern Generators for Unlimited Practice!
+  // 14 Infinite Procedural Hidden Pattern Generators (Zero Repeat!)
+  function generateOneProcedural(forcedKind) {
+    const rInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const kind = forcedKind !== undefined ? forcedKind % 14 : rInt(0, 13);
+    const uid = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+
+    if (kind === 0) {
+      // 1. Procedural 3x3 Radial Spokes XOR
+      const randBits = () => {
+        const b = [0,0,0,0,0,0,0,0];
+        const n = rInt(3, 5);
+        let c = 0;
+        while (c < n) { const idx = rInt(0, 7); if (!b[idx]) { b[idx] = 1; c++; } }
+        return b;
+      };
+      const rows = [];
+      for (let r = 0; r < 3; r++) {
+        const a = randBits(), b = randBits();
+        rows.push([a, b, a.map((v, i) => v ^ b[i])]);
+      }
+      const ans = rows[2][2];
+      const frames = [
+        drawSpokes(rows[0][0], 34, 'dots'), drawSpokes(rows[0][1], 34, 'dots'), drawSpokes(rows[0][2], 34, 'dots'),
+        drawSpokes(rows[1][0], 34, 'dots'), drawSpokes(rows[1][1], 34, 'dots'), drawSpokes(rows[1][2], 34, 'dots'),
+        drawSpokes(rows[2][0], 34, 'dots'), drawSpokes(rows[2][1], 34, 'dots')
+      ];
+      const dists = [drawSpokes(rows[2][0].map((v, i) => v | rows[2][1][i]), 34, 'dots')];
+      for (let m = 0; m < 8; m++) {
+        const copy = ans.slice(); copy[m] = copy[m] ? 0 : 1;
+        dists.push(drawSpokes(copy, 34, 'dots'));
+      }
+      const { options, correctIndex } = buildOptions(drawSpokes(ans, 34, 'dots'), dists);
+      return {
+        id: `proc-xor-${uid}`, tier: 'super', archetype: 'XOR (Matriks 3×3 Jari-Jari)', format: 'matrix',
+        title: 'Matriks XOR: Jari-Jari Pembatalan', frames, options, correctIndex,
+        rules: [
+          'Aturan #1 (Tersembunyi — XOR): Tumpuk Kolom 1 dan Kolom 2 di setiap baris.',
+          'Aturan #2: Arah jarum yang sama-sama ada di Kolom 1 & 2 saling menghapus; hanya yang unik yang muncul di Kolom 3.'
+        ]
+      };
+    }
+
+    if (kind === 1) {
+      // 2. Procedural Occlusion (moving dot hidden behind opaque dark block + rotating center arrow)
+      const occStep = rInt(2, 3);
+      const startIdx = rInt(0, 7);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const occPerimIdx = ((startIdx + dir * occStep) % 8 + 8) % 8;
+      const occCell = PERIM8[occPerimIdx];
+      const occR = Math.floor(occCell / 3), occC = occCell % 3;
+      const innerDegStart = rInt(0, 3) * 90;
+      const draw = (step, overrideIdx, overrideDeg) => {
+        let s = drawGrid3x3(true);
+        const pIdx = overrideIdx !== undefined ? overrideIdx : (((startIdx + dir * step) % 8 + 8) % 8);
+        const pA = gridXY(PERIM8[pIdx]);
+        s += `<circle cx="${pA.x}" cy="${pA.y}" r="8.5" fill="${INK}"/>`;
+        s += `<rect x="${9 + occC * 28}" y="${9 + occR * 28}" width="26" height="26" fill="${INK}"/>`;
+        const deg = overrideDeg !== undefined ? overrideDeg : (innerDegStart + step * 90) % 360;
+        s += `<g transform="rotate(${deg} 50 50)"><line x1="50" y1="59" x2="50" y2="41" stroke="${INK}" stroke-width="3"/><polygon points="50,38 45,45 55,45" fill="${INK}"/></g>`;
+        return wrapSvg(s);
+      };
+      const frames = [draw(0), draw(1), draw(2), draw(3)];
+      const ansIdx = ((startIdx + dir * 4) % 8 + 8) % 8;
+      const ansDeg = (innerDegStart + 4 * 90) % 360;
+      const { options, correctIndex } = buildOptions(draw(4), [
+        draw(4, occPerimIdx, ansDeg),
+        draw(4, (ansIdx + 1) % 8, ansDeg),
+        draw(4, ansIdx, (ansDeg + 90) % 360),
+        draw(4, (ansIdx + 2) % 8, ansDeg),
+        draw(4, (ansIdx + 5) % 8, ansDeg),
+        draw(4, ansIdx, (ansDeg + 180) % 360)
+      ]);
+      return {
+        id: `proc-occ-${uid}`, tier: 'super', archetype: 'Occlusion (Titik Tertutup Blok)', format: 'sequence',
+        title: 'Occlusion: Titik Lenyap di Balik Blok Hitam', frames, options, correctIndex,
+        rules: [
+          `Aturan #1 (Tersembunyi — Occlusion): Titik hitam bergerak ${dir === 1 ? 'searah jarum jam (+1)' : 'berlawanan jarum jam (−1)'} di tepi luar. Pada Frame ${occStep + 1} titik tepat tertutup di balik blok hitam pekat lalu muncul lagi!`,
+          'Aturan #2: Panah kecil di tengah berputar +90° searah jarum jam tiap langkah.'
+        ]
+      };
+    }
+
+    if (kind === 2) {
+      // 3. Procedural Dual-Speed Counter-Rotation + Accelerating Step
+      const hStart = rInt(0, 7);
+      const hStep = Math.random() < 0.5 ? 1 : 2;
+      const dStart = rInt(0, 7);
+      const dAccel = Math.random() < 0.5 ? 1 : -1;
+      const cStart = Math.random() < 0.5;
+      const draw = (hIdx, dIdx, cSolid) => {
+        let s = `<circle cx="50" cy="50" r="37" fill="none" stroke="${INK}" stroke-width="2.4"/>`;
+        const ha = (-90 + hIdx * 45) * (Math.PI / 180);
+        s += `<line x1="50" y1="50" x2="${(50 + 26 * Math.cos(ha)).toFixed(1)}" y2="${(50 + 26 * Math.sin(ha)).toFixed(1)}" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/>`;
+        const da = (-90 + dIdx * 45) * (Math.PI / 180);
+        s += `<circle cx="${(50 + 37 * Math.cos(da)).toFixed(1)}" cy="${(50 + 37 * Math.sin(da)).toFixed(1)}" r="6.5" fill="${INK}" stroke="#fff" stroke-width="1.5"/>`;
+        s += `<circle cx="50" cy="50" r="7" fill="${cSolid ? INK : '#ffffff'}" stroke="${INK}" stroke-width="2.4"/>`;
+        return wrapSvg(s);
+      };
+      const dPos = [dStart];
+      for (let st = 1; st <= 4; st++) dPos.push(((dPos[st - 1] + dAccel * st) % 8 + 8) % 8);
+      const frames = [0, 1, 2, 3].map((st) => draw((hStart + st * hStep) % 8, dPos[st], st % 2 === 0 ? cStart : !cStart));
+      const ansH = (hStart + 4 * hStep) % 8, ansD = dPos[4], ansC = cStart;
+      const { options, correctIndex } = buildOptions(draw(ansH, ansD, ansC), [
+        draw(ansH, (ansD + 1) % 8, ansC),
+        draw(ansH, (ansD + 7) % 8, ansC),
+        draw(ansH, ansD, !ansC),
+        draw((ansH + 1) % 8, ansD, ansC),
+        draw((ansH + 2) % 8, ansD, ansC)
+      ]);
+      return {
+        id: `proc-dual-${uid}`, tier: 'super', archetype: 'Dual-Speed Akselerasi', format: 'sequence',
+        title: 'Jarum Konstan vs Titik Mempercepat', frames, options, correctIndex,
+        rules: [
+          `Aturan #1 (Jarum): Berputar konstan +${hStep * 45}° searah jarum jam tiap langkah.`,
+          `Aturan #2 (Tersembunyi — Akselerasi Titik): Titik luar bergerak ${dAccel === 1 ? 'CW (+1, +2, +3, +4)' : 'CCW (−1, −2, −3, −4)'} kelipatan 45°!`,
+          'Aturan #3: Pusat lingkaran bergantian Hitam ↔ Putih.'
+        ]
+      };
+    }
+
+    if (kind === 3) {
+      // 4. Procedural 3x3 AND/XOR Graph Edges
+      const isAnd = Math.random() < 0.4;
+      const randEdges = (n) => { const set = new Set(); while (set.size < n) set.add(rInt(0, 11)); return Array.from(set).sort((a, b) => a - b); };
+      const rows = [];
+      for (let r = 0; r < 3; r++) {
+        let a, b, c, tries = 0;
+        do { tries++; a = randEdges(isAnd ? 7 : 5); b = randEdges(isAnd ? 7 : 5); c = isAnd ? andArr(a, b) : xorArr(a, b); }
+        while ((c.length < 2 || c.length > 7) && tries < 40);
+        rows.push([a, b, c]);
+      }
+      const ans = rows[2][2];
+      const frames = [
+        drawGraphEdges(rows[0][0]), drawGraphEdges(rows[0][1]), drawGraphEdges(rows[0][2]),
+        drawGraphEdges(rows[1][0]), drawGraphEdges(rows[1][1]), drawGraphEdges(rows[1][2]),
+        drawGraphEdges(rows[2][0]), drawGraphEdges(rows[2][1])
+      ];
+      const dists = [drawGraphEdges(isAnd ? xorArr(rows[2][0], rows[2][1]) : andArr(rows[2][0], rows[2][1]))];
+      for (let m = 0; m < 12; m++) {
+        const set = new Set(ans);
+        if (set.has(m) && set.size > 1) set.delete(m); else set.add(m);
+        dists.push(drawGraphEdges(Array.from(set).sort((x, y) => x - y)));
+      }
+      const { options, correctIndex } = buildOptions(drawGraphEdges(ans), dists);
+      return {
+        id: `proc-graph-${uid}`, tier: 'super', archetype: isAnd ? 'AND Irisan Garis (3×3)' : 'XOR Pembatalan Garis (3×3)', format: 'matrix',
+        title: isAnd ? 'Matriks AND: Hanya Garis Bertahan' : 'Matriks XOR: Garis Bertumpuk Lenyap', frames, options, correctIndex,
+        rules: isAnd
+          ? ['Aturan #1 (Tersembunyi — AND): Hanya segmen garis yang muncul di KEDUA kotak (Kolom 1 & 2) yang disalin ke Kolom 3.']
+          : ['Aturan #1 (Tersembunyi — XOR): Tumpuk Kolom 1 & 2; garis bertumpuk saling menghapus, sisanya tampil di Kolom 3.']
+      };
+    }
+
+    if (kind === 4) {
+      // 5. Procedural Domino Transfer + Modulo-6
+      const d1 = rInt(1, 4), startTop = rInt(1, 6), startBot = rInt(1, 6);
+      const mod6 = (v) => ((v - 1) % 6 + 6) % 6 + 1;
+      const seq = [[startTop, startBot]];
+      for (let i = 1; i <= 4; i++) seq.push([seq[i - 1][1], mod6(seq[i - 1][0] + d1)]);
+      const drawDom = ([t, b]) => {
+        const pos = {
+          1: [[50, 25]], 2: [[34, 25], [66, 25]], 3: [[28, 25], [50, 25], [72, 25]],
+          4: [[34, 18], [66, 18], [34, 34], [66, 34]],
+          5: [[28, 18], [72, 18], [50, 26], [28, 34], [72, 34]],
+          6: [[28, 18], [50, 18], [72, 18], [28, 34], [50, 34], [72, 34]]
+        };
+        let s = `<rect x="16" y="8" width="68" height="84" rx="8" fill="#ffffff" stroke="${INK}" stroke-width="2.6"/><line x1="16" y1="50" x2="84" y2="50" stroke="${INK}" stroke-width="2.4"/>`;
+        (pos[t] || []).forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="5" fill="${INK}"/>`; });
+        (pos[b] || []).forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y + 48}" r="5" fill="${INK}"/>`; });
+        return wrapSvg(s);
+      };
+      const ans = seq[4];
+      const { options, correctIndex } = buildOptions(drawDom(ans), [
+        drawDom([ans[0], mod6(ans[1] + 1)]),
+        drawDom([ans[0], mod6(ans[1] + 5)]),
+        drawDom([mod6(ans[0] + 1), ans[1]]),
+        drawDom([mod6(ans[0] + 5), ans[1]]),
+        drawDom([ans[1], ans[0]]),
+        drawDom([mod6(ans[0] + 2), mod6(ans[1] + 2)])
+      ]);
+      return {
+        id: `proc-dom-${uid}`, tier: 'super', archetype: 'Domino Transfer + Modulo-6', format: 'sequence',
+        title: 'Domino Tersembunyi: Silang Bawah→Atas', frames: [0,1,2,3].map((i) => drawDom(seq[i])), options, correctIndex,
+        rules: [
+          `Aturan #1 (Transfer Bawah→Atas): Titik bawah domino sebelumnya pindah menjadi titik atas berikutnya (**${ans[0]}**).`,
+          `Aturan #2 (Tersembunyi — +${d1} Modulo 6): Titik bawah baru = (Atas sebelumnya + ${d1}) siklus 1..6 → **${ans[1]}**.`
+        ]
+      };
+    }
+
+    if (kind === 5) {
+      // 6. Procedural Crossing Parity Inversion (vertical OR horizontal axis!)
+      const isVertAxis = Math.random() < 0.5;
+      const startCorner = rInt(0, 3) * 2; // 0, 2, 4, 6 on PERIM8 (corners!)
+      const dir = Math.random() < 0.5 ? 2 : -2;
+      const startDeg = rInt(0, 3) * 45;
+      const isDarkSide = (pIdx) => {
+        const cell = PERIM8[((pIdx % 8) + 8) % 8];
+        const r = Math.floor(cell / 3), c = cell % 3;
+        return isVertAxis ? c === 0 : r === 0;
+      };
+      const draw = (pIdx, solid, barDeg) => {
+        let s = drawGrid3x3(true);
+        if (isVertAxis) s += `<line x1="50" y1="6" x2="50" y2="94" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+        else s += `<line x1="6" y1="50" x2="94" y2="50" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+        const p = gridXY(PERIM8[((pIdx % 8) + 8) % 8]);
+        s += `<circle cx="${p.x}" cy="${p.y}" r="9.5" fill="${solid ? INK : '#ffffff'}" stroke="${INK}" stroke-width="2.8"/>`;
+        const a = barDeg * (Math.PI / 180);
+        s += `<line x1="${(50 - 9 * Math.cos(a)).toFixed(1)}" y1="${(50 - 9 * Math.sin(a)).toFixed(1)}" x2="${(50 + 9 * Math.cos(a)).toFixed(1)}" y2="${(50 + 9 * Math.sin(a)).toFixed(1)}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>`;
+        return wrapSvg(s);
+      };
+      const frames = [0,1,2,3].map((st) => {
+        const p = startCorner + dir * st;
+        return draw(p, isDarkSide(p), (startDeg + st * 45) % 180);
+      });
+      const ansP = startCorner + dir * 4;
+      const ansS = isDarkSide(ansP);
+      const ansD = (startDeg + 4 * 45) % 180;
+      const { options, correctIndex } = buildOptions(draw(ansP, ansS, ansD), [
+        draw(ansP, !ansS, ansD),
+        draw(ansP, ansS, (ansD + 45) % 180),
+        draw(ansP, ansS, (ansD + 90) % 180),
+        draw(ansP + 2, ansS, ansD),
+        draw(ansP + 2, !ansS, ansD)
+      ]);
+      return {
+        id: `proc-cross-${uid}`, tier: 'super', archetype: 'Crossing Parity Inversion', format: 'sequence',
+        title: `Inversi Warna Saat Melintasi Sumbu ${isVertAxis ? 'Vertikal' : 'Horizontal'}`, frames, options, correctIndex,
+        rules: [
+          `Aturan #1 (Sudut): Lingkaran melompat antar-sudut ${dir > 0 ? 'searah jarum jam' : 'berlawanan jarum jam'}.`,
+          `Aturan #2 (Tersembunyi — Inversi Sumbu): Warna BUKAN bergantian tiap frame! Warna hanya berubah Hitam↔Putih saat menyeberangi garis putus-putus ${isVertAxis ? 'vertikal (kiri=Hitam, kanan=Putih)' : 'horizontal (atas=Hitam, bawah=Putih)'}.`,
+          'Aturan #3: Garis tengah berputar +45° setiap langkah.'
+        ]
+      };
+    }
+
+    if (kind === 6) {
+      // 7. Procedural Billiard Wall Bounce on 4x4 grid!
+      const draw4 = (r1, c1, r2, c2) => {
+        let s = `<rect x="10" y="10" width="80" height="80" fill="none" stroke="${INK}" stroke-width="2"/>`;
+        for (let i = 1; i < 4; i++) {
+          s += `<line x1="${10 + i * 20}" y1="10" x2="${10 + i * 20}" y2="90" stroke="#cbd5e1" stroke-width="1.3"/>`;
+          s += `<line x1="10" y1="${10 + i * 20}" x2="90" y2="${10 + i * 20}" stroke="#cbd5e1" stroke-width="1.3"/>`;
+        }
+        s += `<circle cx="${20 + c1 * 20}" cy="${20 + r1 * 20}" r="6.8" fill="${INK}"/>`;
+        s += `<polygon points="${polyPoints(20 + c2 * 20, 20 + r2 * 20, 7.5, 3, 0)}" fill="#ffffff" stroke="${INK}" stroke-width="2.2"/>`;
+        return wrapSvg(s);
+      };
+      // Ball 1 bounces diagonally inside 4x4; Ball 2 bounces horizontally on row 0 or 3
+      let r1 = rInt(0, 3), c1 = rInt(0, 3);
+      let dr = r1 === 3 ? -1 : 1, dc = c1 === 3 ? -1 : 1;
+      const b1 = [[r1, c1]];
+      for (let st = 0; st < 4; st++) {
+        if (r1 + dr < 0 || r1 + dr > 3) dr = -dr;
+        if (c1 + dc < 0 || c1 + dc > 3) dc = -dc;
+        r1 += dr; c1 += dc;
+        b1.push([r1, c1]);
+      }
+      const r2Fixed = Math.random() < 0.5 ? 0 : 3;
+      let c2 = rInt(0, 3), dc2 = c2 === 3 ? -1 : 1;
+      const b2 = [[r2Fixed, c2]];
+      for (let st = 0; st < 4; st++) {
+        if (c2 + dc2 < 0 || c2 + dc2 > 3) dc2 = -dc2;
+        c2 += dc2;
+        b2.push([r2Fixed, c2]);
+      }
+      const frames = [0,1,2,3].map((i) => draw4(b1[i][0], b1[i][1], b2[i][0], b2[i][1]));
+      const [ar1, ac1] = b1[4], [ar2, ac2] = b2[4];
+      const { options, correctIndex } = buildOptions(draw4(ar1, ac1, ar2, ac2), [
+        draw4(ar1, ac1, ar2, (ac2 + 1) % 4),
+        draw4(ar1, ac1, ar2, (ac2 + 2) % 4),
+        draw4((ar1 + 1) % 4, ac1, ar2, ac2),
+        draw4(ar1, (ac1 + 1) % 4, ar2, ac2),
+        draw4(b1[3][0], b1[3][1], ar2, ac2)
+      ]);
+      return {
+        id: `proc-billiard-${uid}`, tier: 'super', archetype: 'Billiard Wall Bounce (Grid 4×4)', format: 'sequence',
+        title: 'Pantulan Bola Biliar Diagonal & Horizontal', frames, options, correctIndex,
+        rules: [
+          'Aturan #1 (Tersembunyi — Pantulan Diagonal): Titik hitam bergerak diagonal 1 kotak/langkah dan MEMANTUL setiap menabrak dinding tepi grid 4×4.',
+          `Aturan #2 (Pantulan Horizontal): Segitiga putih bergerak mendatar di baris ${r2Fixed + 1} dan memantul balik saat menyentuh tepi kiri/kanan.`
+        ]
+      };
+    }
+
+    if (kind === 7) {
+      // 8. Procedural Interleaved Dual-Series (Odd 1-3-5 vs Even 2-4)
+      const polyOrder = ['triangle', 'square', 'pentagon', 'hexagon'];
+      const rotStep = Math.random() < 0.5 ? 45 : 90;
+      const startRot = rInt(0, 3) * 45;
+      const drawO = (sIdx, rot) => wrapSvg(renderShape(polyOrder[sIdx], 50, 50, 30, 'hollow', rot) + `<circle cx="50" cy="50" r="6" fill="${INK}"/>`);
+      const drawE = (n, solid) => {
+        let s = `<rect x="14" y="14" width="72" height="72" rx="10" fill="none" stroke="${INK}" stroke-width="2.2" stroke-dasharray="5 3"/>`;
+        const xs = n === 1 ? [50] : n === 2 ? [36, 64] : n === 3 ? [28, 50, 72] : [24, 41, 59, 76];
+        xs.forEach((x) => { s += `<circle cx="${x}" cy="50" r="7" fill="${solid ? INK : '#ffffff'}" stroke="${INK}" stroke-width="2.4"/>`; });
+        return wrapSvg(s);
+      };
+      const asc = Math.random() < 0.5;
+      const sSeq = asc ? [0, 1, 2] : [3, 2, 1];
+      const frames = [
+        drawO(sSeq[0], startRot),
+        drawE(2, true),
+        drawO(sSeq[1], (startRot + rotStep) % 360),
+        drawE(3, false)
+      ];
+      const ansRot = (startRot + 2 * rotStep) % 360;
+      const { options, correctIndex } = buildOptions(drawO(sSeq[2], ansRot), [
+        drawE(4, true),
+        drawO(sSeq[2], startRot),
+        drawO(sSeq[2], (ansRot + 90) % 360),
+        drawO(sSeq[1], ansRot),
+        drawO((sSeq[2] + 1) % 4, ansRot)
+      ]);
+      return {
+        id: `proc-inter-${uid}`, tier: 'super', archetype: 'Interleaved Dual-Series (1-3-5 vs 2-4)', format: 'sequence',
+        title: 'Seri Lompat Ganjil–Genap Independen', frames, options, correctIndex,
+        rules: [
+          'Aturan #1 (Tersembunyi — Seri Lompat): Frame 1-3-5 dan Frame 2-4 adalah DUA deret terpisah!',
+          `Aturan #2 (Seri Ganjil → Frame 5): Sisi poligon ${asc ? 'bertambah +1' : 'berkurang −1'} tiap muncul dan berputar +${rotStep}° CW.`
+        ]
+      };
+    }
+
+    if (kind === 8) {
+      // 9. Procedural Compound Transform (Rotation + Alternating Horizontal Mirror)
+      const startDeg = rInt(0, 7) * 45;
+      const stepDeg = Math.random() < 0.5 ? 45 : 90;
+      const startFlip = Math.random() < 0.5;
+      const drawFlag = (rotDeg, flipX) => {
+        const sx = flipX ? -1 : 1;
+        let s = `<circle cx="50" cy="50" r="40" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>`;
+        s += `<g transform="translate(50,50) rotate(${rotDeg}) scale(${sx},1)">`;
+        s += `<line x1="0" y1="26" x2="0" y2="-28" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+        s += `<polygon points="0,-28 24,-16 0,-4" fill="${INK}"/>`;
+        s += `<circle cx="-11" cy="14" r="6" fill="#ffffff" stroke="${INK}" stroke-width="2.6"/></g>`;
+        return wrapSvg(s);
+      };
+      const frames = [0,1,2,3].map((st) => drawFlag((startDeg + st * stepDeg) % 360, st % 2 === 0 ? startFlip : !startFlip));
+      const ansDeg = (startDeg + 4 * stepDeg) % 360;
+      const { options, correctIndex } = buildOptions(drawFlag(ansDeg, startFlip), [
+        drawFlag(ansDeg, !startFlip),
+        drawFlag((ansDeg + 45) % 360, startFlip),
+        drawFlag((ansDeg + 90) % 360, startFlip),
+        drawFlag((ansDeg + 180) % 360, startFlip),
+        drawFlag((ansDeg + 315) % 360, !startFlip)
+      ]);
+      return {
+        id: `proc-glide-${uid}`, tier: 'super', archetype: 'Compound Transform (Rotasi + Cermin)', format: 'sequence',
+        title: `Bendera Asimetris: Rotasi +${stepDeg}° & Cermin Bergantian`, frames, options, correctIndex,
+        rules: [
+          `Aturan #1 (Rotasi): Batang bendera berputar konstan +${stepDeg}° searah jarum jam tiap langkah.`,
+          'Aturan #2 (Tersembunyi — Cermin Bergantian): Arah bendera & lingkaran putih DICERMINKAN secara bergantian tiap frame (Frame 1, 3, 5 sama sisi; Frame 2, 4 terbalik).'
+        ]
+      };
+    }
+
+    if (kind === 9) {
+      // 10. Procedural 3x3 Latin Square + Hidden Rotation Offset
+      const shapesPool = ['circle', 'square', 'hexagon', 'diamond', 'triangle'].sort(() => Math.random() - 0.5).slice(0, 3);
+      const fillsPool = ['hollow', 'striped', 'solid'].sort(() => Math.random() - 0.5);
+      const baseDeg = rInt(0, 3) * 90;
+      const drawCell = (outer, fillMode, arrowDeg) => {
+        let s = renderShape(outer, 50, 50, 32, fillMode, 0);
+        if (fillMode === 'solid') s += `<circle cx="50" cy="50" r="14" fill="#ffffff"/>`;
+        s += `<g transform="rotate(${arrowDeg} 50 50)"><line x1="50" y1="60" x2="50" y2="41" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><polygon points="50,37 44,45 56,45" fill="${INK}"/></g>`;
+        return wrapSvg(s);
+      };
+      const frames = [];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (r === 2 && c === 2) continue;
+          frames.push(drawCell(shapesPool[(r + c) % 3], fillsPool[(r + 2 * c) % 3], (baseDeg + r * 90 + c * 90) % 360));
+        }
+      }
+      const aSh = shapesPool[(2 + 2) % 3], aFl = fillsPool[(2 + 4) % 3], aDg = (baseDeg + 360) % 360;
+      const { options, correctIndex } = buildOptions(drawCell(aSh, aFl, aDg), [
+        drawCell(aSh, aFl, (aDg + 90) % 360),
+        drawCell(aSh, aFl, (aDg + 180) % 360),
+        drawCell(aSh, fillsPool[0] === aFl ? fillsPool[1] : fillsPool[0], aDg),
+        drawCell(shapesPool[0] === aSh ? shapesPool[1] : shapesPool[0], aFl, aDg)
+      ]);
+      return {
+        id: `proc-latin-${uid}`, tier: 'super', archetype: '3×3 Latin Square + Hidden Rotation', format: 'matrix',
+        title: 'Matriks 3×3: 3 Atribut Unik + Rotasi Panah', frames, options, correctIndex,
+        rules: [
+          'Aturan #1 (Bentuk Luar): Setiap baris & kolom memuat 3 bentuk berbeda tepat sekali.',
+          'Aturan #2 (Pola Isi): Setiap baris & kolom memuat Putih, Bergaris, dan Hitam tepat sekali.',
+          'Aturan #3 (Tersembunyi — Panah): Panah dalam berputar +90° CW tiap geser kanan DAN +90° CW tiap turun baris.'
+        ]
+      };
+    }
+
+    if (kind === 10) {
+      // 11. Procedural Conveyor Wrap-Around + State Toggle (Left or Right!)
+      const shapes = ['circle', 'square', 'triangle', 'diamond', 'pentagon'].sort(() => Math.random() - 0.5).slice(0, 3);
+      const shiftRight = Math.random() < 0.5;
+      const drawConv = (items) => {
+        let s = `<rect x="6" y="28" width="88" height="44" rx="8" fill="none" stroke="${INK}" stroke-width="2"/><line x1="35.3" y1="28" x2="35.3" y2="72" stroke="#cbd5e1" stroke-width="1.5"/><line x1="64.7" y1="28" x2="64.7" y2="72" stroke="#cbd5e1" stroke-width="1.5"/>`;
+        const xs = [20.5, 50, 79.5];
+        items.forEach((it, i) => { s += renderShape(it.shape, xs[i], 50, 10, it.solid ? 'solid' : 'hollow', 0); });
+        return wrapSvg(s);
+      };
+      const stepFn = (arr) => shiftRight
+        ? [{ shape: arr[2].shape, solid: !arr[2].solid }, arr[0], arr[1]]
+        : [arr[1], arr[2], { shape: arr[0].shape, solid: !arr[0].solid }];
+      const states = [[
+        { shape: shapes[0], solid: Math.random() < 0.5 },
+        { shape: shapes[1], solid: Math.random() < 0.5 },
+        { shape: shapes[2], solid: Math.random() < 0.5 }
+      ]];
+      for (let i = 0; i < 4; i++) states.push(stepFn(states[i]));
+      const ans = states[4], prev = states[3];
+      const noToggle = shiftRight ? [prev[2], prev[0], prev[1]] : [prev[1], prev[2], prev[0]];
+      const wrongDir = !shiftRight ? [{ shape: prev[2].shape, solid: !prev[2].solid }, prev[0], prev[1]] : [prev[1], prev[2], { shape: prev[0].shape, solid: !prev[0].solid }];
+      const flipMid = [ans[0], { shape: ans[1].shape, solid: !ans[1].solid }, ans[2]];
+      const flipAll = ans.map((x) => ({ shape: x.shape, solid: !x.solid }));
+      const { options, correctIndex } = buildOptions(drawConv(ans), [drawConv(noToggle), drawConv(wrongDir), drawConv(flipMid), drawConv(flipAll), drawConv(states[1])]);
+      return {
+        id: `proc-conv-${uid}`, tier: 'super', archetype: 'Conveyor Wrap-Around + Inversi Warna', format: 'sequence',
+        title: `Ban Berjalan: Geser ${shiftRight ? 'Kanan' : 'Kiri'} & Balik Warna Saat Kembali`, frames: [0,1,2,3].map((i) => drawConv(states[i])), options, correctIndex,
+        rules: [
+          `Aturan #1 (Pergeseran): Ketiga bangun bergeser 1 kotak ke ${shiftRight ? 'KANAN' : 'KIRI'} dan berputar kembali ke ujung berlawanan.`,
+          'Aturan #2 (Tersembunyi — State Toggle): HANYA bangun yang berputar balik dari ujung ke ujung yang MEMBALIK warna Hitam↔Putih!'
+        ]
+      };
+    }
+
+    if (kind === 11) {
+      // 12. Procedural Overlapping Clock Sectors (Mid-sequence collision!)
+      const drawSec = (active) => {
+        let s = `<circle cx="50" cy="50" r="38" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/>`;
+        Array.from(new Set(active)).forEach((sec) => {
+          const a1 = (-90 + sec * 45) * (Math.PI / 180), a2 = (-90 + (sec + 1) * 45) * (Math.PI / 180);
+          s += `<path d="M 50 50 L ${(50 + 38 * Math.cos(a1)).toFixed(2)} ${(50 + 38 * Math.sin(a1)).toFixed(2)} A 38 38 0 0 1 ${(50 + 38 * Math.cos(a2)).toFixed(2)} ${(50 + 38 * Math.sin(a2)).toFixed(2)} Z" fill="${INK}"/>`;
+        });
+        for (let i = 0; i < 8; i++) {
+          const a = (-90 + i * 45) * (Math.PI / 180);
+          s += `<line x1="50" y1="50" x2="${(50 + 38 * Math.cos(a)).toFixed(1)}" y2="${(50 + 38 * Math.sin(a)).toFixed(1)}" stroke="${INK}" stroke-width="1.4"/>`;
+        }
+        return wrapSvg(s);
+      };
+      // Guarantee overlap at step 2 (Frame 3)! Let collideSec = rInt(0,7); A = (collide - 2 + st) mod 8 (+1 CW); B = (collide + 4 - 2*st) mod 8 (-2 CCW)!
+      const colS = rInt(0, 7);
+      const getPair = (st) => [((colS - 2 + st) % 8 + 8) % 8, ((colS + 4 - 2 * st) % 8 + 8) % 8];
+      const frames = [0,1,2,3].map((st) => drawSec(getPair(st)));
+      const [a4, b4] = getPair(4);
+      const { options, correctIndex } = buildOptions(drawSec([a4, b4]), [
+        drawSec([a4, (b4 + 1) % 8]),
+        drawSec([a4, (b4 + 7) % 8]),
+        drawSec([a4]),
+        drawSec([(a4 + 1) % 8, b4]),
+        drawSec([(a4 + 2) % 8, (b4 + 2) % 8])
+      ]);
+      return {
+        id: `proc-pie-${uid}`, tier: 'super', archetype: 'Overlapping Sectors (Tumpang Tindih Juring)', format: 'sequence',
+        title: 'Dua Juring Berlawanan yang Bertumpuk di Frame 3', frames, options, correctIndex,
+        rules: [
+          'Aturan #1 (Juring A): Bergerak +1 sektor searah jarum jam tiap langkah.',
+          'Aturan #2 (Tersembunyi — Juring B): Bergerak −2 sektor berlawanan jarum jam. Pada Frame 3 keduanya tepat bertumpuk sehingga hanya tampak 1 juring gelap!'
+        ]
+      };
+    }
+
+    if (kind === 12) {
+      // 13. Procedural 3x3 Quadrant XOR + Post-Rotation (+90° CW or -90° CCW)
+      const rotDir = Math.random() < 0.5 ? 1 : 3; // +1 = 90 CW, +3 = 90 CCW
+      const drawQ = (qArr) => {
+        const rects = [[14, 14], [50, 14], [50, 50], [14, 50]];
+        let s = `<rect x="14" y="14" width="72" height="72" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/>`;
+        qArr.forEach((q) => { s += `<rect x="${rects[q][0]}" y="${rects[q][1]}" width="36" height="36" fill="${INK}"/>`; });
+        s += `<line x1="50" y1="14" x2="50" y2="86" stroke="${INK}" stroke-width="2"/><line x1="14" y1="50" x2="86" y2="50" stroke="${INK}" stroke-width="2"/>`;
+        return wrapSvg(s);
+      };
+      const randQ = () => {
+        const n = rInt(1, 3);
+        const set = new Set();
+        while (set.size < n) set.add(rInt(0, 3));
+        return Array.from(set).sort((a, b) => a - b);
+      };
+      const xorRot = (a, b) => xorArr(a, b).map((q) => (q + rotDir) % 4).sort((x, y) => x - y);
+      const rows = [];
+      for (let r = 0; r < 3; r++) {
+        let a, b, c, t = 0;
+        do { t++; a = randQ(); b = randQ(); c = xorRot(a, b); } while ((c.length < 1 || c.length > 3) && t < 30);
+        rows.push([a, b, c]);
+      }
+      const ans = rows[2][2];
+      const frames = [
+        drawQ(rows[0][0]), drawQ(rows[0][1]), drawQ(rows[0][2]),
+        drawQ(rows[1][0]), drawQ(rows[1][1]), drawQ(rows[1][2]),
+        drawQ(rows[2][0]), drawQ(rows[2][1])
+      ];
+      // Build all 15 non-empty subsets of [0,1,2,3] as distractor pool (guaranteed >= 4 unique!)
+      const allSubsets = [];
+      for (let mask = 1; mask < 15; mask++) {
+        const arr = [];
+        for (let b = 0; b < 4; b++) if (mask & (1 << b)) arr.push(b);
+        allSubsets.push(arr);
+      }
+      allSubsets.sort(() => Math.random() - 0.5);
+      const dists = [drawQ(xorArr(rows[2][0], rows[2][1]))].concat(allSubsets.map(drawQ));
+      const { options, correctIndex } = buildOptions(drawQ(ans), dists);
+      return {
+        id: `proc-qxor-${uid}`, tier: 'super', archetype: `XOR + Rotasi ${rotDir === 1 ? '+90° CW' : '−90° CCW'}`, format: 'matrix',
+        title: `Matriks Kuadran: XOR Lalu Diputar ${rotDir === 1 ? '+90° CW' : '−90° CCW'}`, frames, options, correctIndex,
+        rules: [
+          'Aturan #1 (XOR): Gabungkan kuadran hitam Kolom 1 & 2; yang bertumpuk saling menghapus.',
+          `Aturan #2 (Tersembunyi — Rotasi): Hasil XOR kemudian diputar **${rotDir === 1 ? '+90° searah jarum jam' : '90° berlawanan arah jarum jam'}** untuk menjadi Kolom 3!`
+        ]
+      };
+    }
+
+    // 14. Procedural Total Polygon Side-Count Progression (+1 per frame!)
+    const combosBySum = {
+      6: [['triangle', 'triangle'], ['hexagon']],
+      7: [['triangle', 'square']],
+      8: [['square', 'square'], ['triangle', 'pentagon']],
+      9: [['square', 'pentagon'], ['triangle', 'triangle', 'triangle']],
+      10: [['pentagon', 'pentagon'], ['triangle', 'triangle', 'square'], ['square', 'hexagon']],
+      11: [['pentagon', 'hexagon'], ['triangle', 'square', 'square']],
+      12: [['square', 'square', 'square'], ['hexagon', 'hexagon']]
+    };
+    const drawW = (items) => {
+      let s = `<rect x="8" y="20" width="84" height="60" rx="8" fill="none" stroke="#cbd5e1" stroke-width="1.6"/>`;
+      const n = items.length;
+      items.forEach((sh, i) => {
+        const x = n === 1 ? 50 : n === 2 ? (i === 0 ? 33 : 67) : 24 + i * 26;
+        s += renderShape(sh, x, 50, 10, 'solid', 0);
+      });
+      return wrapSvg(s);
+    };
+    const startSum = rInt(6, 8);
+    const pickCombo = (sum) => combosBySum[sum][rInt(0, combosBySum[sum].length - 1)];
+    const frames = [0,1,2,3].map((st) => drawW(pickCombo(startSum + st)));
+    const targetSum = startSum + 4;
+    const ansCombo = pickCombo(targetSum);
+    const otherSums = [6,7,8,9,10,11,12].filter((x) => x !== targetSum).sort(() => Math.random() - 0.5);
+    const dists = otherSums.map((s) => drawW(pickCombo(s)));
+    const { options, correctIndex } = buildOptions(drawW(ansCombo), dists);
+    return {
+      id: `proc-sum-${uid}`, tier: 'super', archetype: 'Total Sisi Poligon (Side-Count Sum)', format: 'sequence',
+      title: 'Hitung Total Jumlah Sisi Seluruh Poligon', frames, options, correctIndex,
+      rules: [
+        'Aturan #1 (Tersembunyi — Total Sisi): Hitung total sisi seluruh poligon di dalam kotak (Segitiga=3, Persegi=4, Segilima=5, Segienam=6).',
+        `Verifikasi: Total sisi bertambah +1 setiap frame (${startSum} → ${startSum + 1} → ${startSum + 2} → ${startSum + 3} → **${targetSum} sisi**)!`
+      ]
+    };
+  }
+
   function generateProceduralHidden(count) {
     const out = [];
-    const rInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
-
-    for (let k = 0; k < (count || 8); k++) {
-      const kind = k % 5;
-
-      if (kind === 0) {
-        // Procedural 3x3 Radial Spokes XOR
-        const randBits = () => {
-          const b = [0,0,0,0,0,0,0,0];
-          const n = rInt(3, 5);
-          let c = 0;
-          while (c < n) {
-            const idx = rInt(0, 7);
-            if (!b[idx]) { b[idx] = 1; c++; }
-          }
-          return b;
-        };
-        const rows = [];
-        for (let r = 0; r < 3; r++) {
-          const a = randBits();
-          const b = randBits();
-          const c = a.map((v, i) => v ^ b[i]);
-          rows.push([a, b, c]);
-        }
-        const ans = rows[2][2];
-        const frames = [
-          drawSpokes(rows[0][0], 34, 'dots'), drawSpokes(rows[0][1], 34, 'dots'), drawSpokes(rows[0][2], 34, 'dots'),
-          drawSpokes(rows[1][0], 34, 'dots'), drawSpokes(rows[1][1], 34, 'dots'), drawSpokes(rows[1][2], 34, 'dots'),
-          drawSpokes(rows[2][0], 34, 'dots'), drawSpokes(rows[2][1], 34, 'dots')
-        ];
-        const dists = [];
-        const union = rows[2][0].map((v, i) => v | rows[2][1][i]);
-        dists.push(drawSpokes(union, 34, 'dots'));
-        for (let m = 0; m < 8; m++) {
-          const copy = ans.slice();
-          copy[m] = copy[m] ? 0 : 1;
-          dists.push(drawSpokes(copy, 34, 'dots'));
-        }
-        const { options, correctIndex } = buildOptions(drawSpokes(ans, 34, 'dots'), dists);
-        out.push({
-          id: `proc-xor-${Date.now()}-${k}`,
-          tier: 'super',
-          archetype: 'XOR Acak (Matriks 3×3)',
-          format: 'matrix',
-          title: 'Generator Hidden XOR: Jari-Jari Pembatalan',
-          frames,
-          options,
-          correctIndex,
-          rules: [
-            'Aturan #1 (Tersembunyi — XOR): Tumpuk Kolom 1 dan Kolom 2 di Baris 3.',
-            'Aturan #2: Arah jarum yang sama-sama ada di Kolom 1 & 2 langsung SALING MENGHAPUS; hanya arah yang unik di salah satu kolom yang muncul di Kolom 3.'
-          ]
-        });
-      } else if (kind === 1) {
-        // Procedural Occlusion: moving dot behind randomly placed opaque dark block on PERIM8!
-        const occStep = rInt(2, 3); // occluded on frame 3 or 4!
-        const startIdx = rInt(0, 7);
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        const occPerimIdx = ((startIdx + dir * occStep) % 8 + 8) % 8;
-        const occCell = PERIM8[occPerimIdx];
-        const occR = Math.floor(occCell / 3), occC = occCell % 3;
-        const innerDegStart = rInt(0, 3) * 90;
-
-        const draw = (step, overrideIdx, overrideDeg) => {
-          let s = drawGrid3x3(true);
-          const pIdx = overrideIdx !== undefined ? overrideIdx : (((startIdx + dir * step) % 8 + 8) % 8);
-          const pA = gridXY(PERIM8[pIdx]);
-          s += `<circle cx="${pA.x}" cy="${pA.y}" r="8.5" fill="${INK}"/>`;
-          // Opaque dark occluder on occCell
-          s += `<rect x="${9 + occC * 28}" y="${9 + occR * 28}" width="26" height="26" fill="${INK}"/>`;
-          // Center arrow rotating +90 CW
-          const deg = overrideDeg !== undefined ? overrideDeg : (innerDegStart + step * 90) % 360;
-          s += `<g transform="rotate(${deg} 50 50)">`;
-          s += `<line x1="50" y1="59" x2="50" y2="41" stroke="${INK}" stroke-width="3"/>`;
-          s += `<polygon points="50,38 45,45 55,45" fill="${INK}"/>`;
-          s += `</g>`;
-          return wrapSvg(s);
-        };
-        const frames = [draw(0), draw(1), draw(2), draw(3)];
-        const ansIdx = ((startIdx + dir * 4) % 8 + 8) % 8;
-        const ansDeg = (innerDegStart + 4 * 90) % 360;
-        const correct = draw(4);
-        const { options, correctIndex } = buildOptions(correct, [
-          draw(4, occPerimIdx, ansDeg),
-          draw(4, (ansIdx + 1) % 8, ansDeg),
-          draw(4, ansIdx, (ansDeg + 90) % 360),
-          draw(4, (ansIdx + 2) % 8, ansDeg),
-          draw(4, (ansIdx + 5) % 8, ansDeg),
-          draw(4, ansIdx, (ansDeg + 180) % 360)
-        ]);
-        out.push({
-          id: `proc-occ-${Date.now()}-${k}`,
-          tier: 'super',
-          archetype: 'Occlusion Acak (Titik Tertutup Blok)',
-          format: 'sequence',
-          title: 'Generator Occlusion: Titik Lenyap di Balik Blok Hitam',
-          frames,
-          options,
-          correctIndex,
-          rules: [
-            `Aturan #1 (Tersembunyi — Occlusion): Titik hitam bergerak ${dir === 1 ? 'searah jarum jam (+1)' : 'berlawanan jarum jam (−1)'} di tepi luar. Pada Frame ${occStep + 1} titik tertutup tepat di balik blok hitam pekat, lalu keluar lagi di langkah selanjutnya!`,
-            'Aturan #2: Panah kecil di tengah grid berputar +90° searah jarum jam setiap langkah.'
-          ]
-        });
-      } else if (kind === 2) {
-        // Procedural Dual-Speed Counter-Rotation Clock
-        const hStart = rInt(0, 7);
-        const hStep = Math.random() < 0.5 ? 1 : 2; // +45 or +90 CW
-        const dStart = rInt(0, 7);
-        const dAccel = Math.random() < 0.5 ? 1 : -1; // accelerating +1,+2,+3,+4 or -1,-2,-3,-4
-        const cStart = Math.random() < 0.5;
-        const draw = (hIdx, dIdx, cSolid) => {
-          let s = `<circle cx="50" cy="50" r="37" fill="none" stroke="${INK}" stroke-width="2.4"/>`;
-          const ha = (-90 + hIdx * 45) * (Math.PI / 180);
-          s += `<line x1="50" y1="50" x2="${(50 + 26 * Math.cos(ha)).toFixed(1)}" y2="${(50 + 26 * Math.sin(ha)).toFixed(1)}" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/>`;
-          const da = (-90 + dIdx * 45) * (Math.PI / 180);
-          s += `<circle cx="${(50 + 37 * Math.cos(da)).toFixed(1)}" cy="${(50 + 37 * Math.sin(da)).toFixed(1)}" r="6.5" fill="${INK}" stroke="#fff" stroke-width="1.5"/>`;
-          s += `<circle cx="50" cy="50" r="7" fill="${cSolid ? INK : '#ffffff'}" stroke="${INK}" stroke-width="2.4"/>`;
-          return wrapSvg(s);
-        };
-        const dPos = [dStart];
-        for (let step = 1; step <= 4; step++) {
-          dPos.push(((dPos[step - 1] + dAccel * step) % 8 + 8) % 8);
-        }
-        const frames = [0, 1, 2, 3].map((st) => draw((hStart + st * hStep) % 8, dPos[st], st % 2 === 0 ? cStart : !cStart));
-        const ansH = (hStart + 4 * hStep) % 8;
-        const ansD = dPos[4];
-        const ansC = cStart;
-        const correct = draw(ansH, ansD, ansC);
-        const { options, correctIndex } = buildOptions(correct, [
-          draw(ansH, (ansD + 1) % 8, ansC),
-          draw(ansH, (ansD + 7) % 8, ansC),
-          draw(ansH, ansD, !ansC),
-          draw((ansH + 1) % 8, ansD, ansC)
-        ]);
-        out.push({
-          id: `proc-dual-${Date.now()}-${k}`,
-          tier: 'super',
-          archetype: 'Dual-Speed Akselerasi Acak',
-          format: 'sequence',
-          title: 'Generator Akselerasi: Jarum Konstan vs Titik Mempercepat',
-          frames,
-          options,
-          correctIndex,
-          rules: [
-            `Aturan #1 (Jarum): Berputar konstan +${hStep * 45}° searah jarum jam setiap langkah.`,
-            `Aturan #2 (Tersembunyi — Akselerasi Titik): Titik luar bergerak ${dAccel === 1 ? 'searah jarum jam (+1, +2, +3, +4)' : 'berlawanan arah jarum jam (−1, −2, −3, −4)'} posisi (kelipatan 45°)!`,
-            'Aturan #3: Pusat lingkaran bergantian Hitam ↔ Putih tiap langkah.'
-          ]
-        });
-      } else if (kind === 3) {
-        // Procedural 3x3 AND/XOR Graph Edges
-        const isAnd = Math.random() < 0.4;
-        const randEdges = (n) => {
-          const set = new Set();
-          while (set.size < n) set.add(rInt(0, 11));
-          return Array.from(set).sort((a, b) => a - b);
-        };
-        const rows = [];
-        for (let r = 0; r < 3; r++) {
-          let a, b, c;
-          let tries = 0;
-          do {
-            tries++;
-            a = randEdges(isAnd ? 7 : 5);
-            b = randEdges(isAnd ? 7 : 5);
-            c = isAnd ? andArr(a, b) : xorArr(a, b);
-          } while ((c.length < 2 || c.length > 7) && tries < 40);
-          rows.push([a, b, c]);
-        }
-        const ans = rows[2][2];
-        const frames = [
-          drawGraphEdges(rows[0][0]), drawGraphEdges(rows[0][1]), drawGraphEdges(rows[0][2]),
-          drawGraphEdges(rows[1][0]), drawGraphEdges(rows[1][1]), drawGraphEdges(rows[1][2]),
-          drawGraphEdges(rows[2][0]), drawGraphEdges(rows[2][1])
-        ];
-        const dists = [
-          drawGraphEdges(isAnd ? xorArr(rows[2][0], rows[2][1]) : andArr(rows[2][0], rows[2][1]))
-        ];
-        for (let m = 0; m < 12; m++) {
-          const set = new Set(ans);
-          if (set.has(m) && set.size > 1) set.delete(m); else set.add(m);
-          dists.push(drawGraphEdges(Array.from(set).sort((x, y) => x - y)));
-        }
-        const { options, correctIndex } = buildOptions(drawGraphEdges(ans), dists);
-        out.push({
-          id: `proc-graph-${Date.now()}-${k}`,
-          tier: 'super',
-          archetype: isAnd ? 'AND Irisan Garis (Matriks 3×3)' : 'XOR Pembatalan Garis (Matriks 3×3)',
-          format: 'matrix',
-          title: isAnd ? 'Generator Matriks AND: Hanya Garis yang Bertahan' : 'Generator Matriks XOR: Garis Bertumpuk Lenyap',
-          frames,
-          options,
-          correctIndex,
-          rules: isAnd ? [
-            'Aturan #1 (Tersembunyi — Irisan AND): Hanya segmen garis yang muncul di KEDUA kotak (Kolom 1 DAN Kolom 2) yang disalin ke Kolom 3.'
-          ] : [
-            'Aturan #1 (Tersembunyi — Pembatalan XOR): Tumpuk Kolom 1 dan Kolom 2; garis yang bertumpuk saling menghapus, sisanya tampil di Kolom 3.'
-          ]
-        });
-      } else {
-        // Procedural Domino Transfer + Constant Sum Delta
-        const d1 = rInt(1, 3);
-        const startTop = rInt(1, 3);
-        const startBot = rInt(2, 4);
-        // Rule: Top(n) = Bot(n-1), Bot(n) = (Top(n-1) + d1) mod 6 (1..6)
-        const mod6 = (v) => ((v - 1) % 6 + 6) % 6 + 1;
-        const seq = [[startTop, startBot]];
-        for (let i = 1; i <= 4; i++) {
-          const prev = seq[i - 1];
-          seq.push([prev[1], mod6(prev[0] + d1)]);
-        }
-        const drawDom = ([t, b]) => {
-          const pos = {
-            1: [[50, 25]], 2: [[34, 25], [66, 25]], 3: [[28, 25], [50, 25], [72, 25]],
-            4: [[34, 18], [66, 18], [34, 34], [66, 34]],
-            5: [[28, 18], [72, 18], [50, 26], [28, 34], [72, 34]],
-            6: [[28, 18], [50, 18], [72, 18], [28, 34], [50, 34], [72, 34]]
-          };
-          let s = `<rect x="16" y="8" width="68" height="84" rx="8" fill="#ffffff" stroke="${INK}" stroke-width="2.6"/>`;
-          s += `<line x1="16" y1="50" x2="84" y2="50" stroke="${INK}" stroke-width="2.4"/>`;
-          (pos[t] || []).forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="5" fill="${INK}"/>`; });
-          (pos[b] || []).forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y + 48}" r="5" fill="${INK}"/>`; });
-          return wrapSvg(s);
-        };
-        const frames = [0, 1, 2, 3].map((i) => drawDom(seq[i]));
-        const ans = seq[4];
-        const correct = drawDom(ans);
-        const { options, correctIndex } = buildOptions(correct, [
-          drawDom([ans[0], mod6(ans[1] + 1)]),
-          drawDom([ans[0], mod6(ans[1] + 5)]),
-          drawDom([mod6(ans[0] + 1), ans[1]]),
-          drawDom([mod6(ans[0] + 5), ans[1]]),
-          drawDom([ans[1], ans[0]]),
-          drawDom([mod6(ans[0] + 2), mod6(ans[1] + 2)])
-        ]);
-        out.push({
-          id: `proc-dom-${Date.now()}-${k}`,
-          tier: 'super',
-          archetype: 'Domino Transfer + Modulo-6 Acak',
-          format: 'sequence',
-          title: 'Generator Domino Tersembunyi: Silang Bawah→Atas',
-          frames,
-          options,
-          correctIndex,
-          rules: [
-            `Aturan #1 (Transfer Bawah → Atas): Bagian BAWAH domino sebelumnya selalu menjadi bagian ATAS domino berikutnya (Frame 5 Atas = **${ans[0]}**).`,
-            `Aturan #2 (Tersembunyi — Tambah +${d1} Modulo 6): Bagian BAWAH baru = (Bagian ATAS sebelumnya + ${d1}), jika melewati 6 kembali ke 1. Maka ${seq[3][0]} + ${d1} → **${ans[1]}**!`
-          ]
-        });
-      }
+    for (let k = 0; k < (count || 14); k++) {
+      out.push(generateOneProcedural(k));
     }
     return out;
+  }
+
+  // Infinite stream generator for Time Attack mode!
+  function createStream(filter) {
+    const curated = buildPuzzleBank().filter((p) => {
+      if (filter === 'super') return p.tier === 'super';
+      if (filter === 'sequence') return p.format === 'sequence';
+      if (filter === 'matrix') return p.format === 'matrix';
+      return true;
+    }).sort(() => Math.random() - 0.5);
+    let idx = 0;
+    let procCounter = Math.floor(Math.random() * 14);
+
+    return function next() {
+      if (filter === 'procedural') {
+        return generateOneProcedural(procCounter++);
+      }
+      if (idx < curated.length) {
+        return curated[idx++];
+      }
+      // Seamlessly continue with infinite procedural puzzles matching the filter!
+      let guard = 0;
+      while (guard < 30) {
+        guard++;
+        const cand = generateOneProcedural(procCounter++);
+        if (filter === 'sequence' && cand.format !== 'sequence') continue;
+        if (filter === 'matrix' && cand.format !== 'matrix') continue;
+        return cand;
+      }
+      return generateOneProcedural(procCounter++);
+    };
   }
 
   window.ModHiddenPatterns = {
     id: 'hidden-patterns',
     name: 'Pola Gambar — Super Advanced & Hidden',
     shortName: 'Pola Gambar (Hidden)',
-    description: 'Bank khusus 30 soal Kurasi (23 Super Advanced Hidden) + Generator Acak Tak Terbatas Deret Gambar & Matriks 3×3 dengan 12 pola tersembunyi (Occlusion, XOR, Akselerasi, Billiard Bounce, Seri Lompat, Modulo) + Bongkar Layer Aturan!',
+    description: '30 soal kurasi + 14 generator tak terbatas (Deret Gambar & Matriks 3×3) mencakup seluruh pola tersembunyi (Occlusion, XOR, AND, Akselerasi, Billiard Bounce, Seri Lompat, Modulo, Cermin, Latin Square) + Bongkar Aturan!',
     buildPuzzleBank,
     generateProceduralHidden,
+    generateOneProcedural,
+    createStream,
     CHEAT_SHEET,
     tips: [
       'JANGAN melihat gambar secara keseluruhan sekaligus — isolasi SATU elemen (posisi dulu, lalu rotasi, lalu warna, lalu jumlah sisi).',

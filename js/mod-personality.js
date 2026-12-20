@@ -1,4 +1,4 @@
-/* Module 8: Panduan & Simulasi Psikotes Kepribadian (Analitik, Data & Teknologi) */
+/* Module 8: Panduan & Simulasi Psikotes Kepribadian (30 Soal + Uji Konsistensi) */
 (function () {
   const CORE_VALUES = [
     {
@@ -141,7 +141,7 @@
       reason: 'Ketelitian (Detail-oriented) dan keteraturan (Organized) adalah fondasi penting pada tes kepribadian untuk peran berbasis data dan analisis.'
     },
     {
-      type: 'Jebakan Validitas (Lie Scale / Social Desirability)',
+      type: 'Jebakan Validitas (Lie Scale)',
       prompt: 'Pernyataan skala sikap: "Seumur hidup saya, saya TIDAK PERNAH sekali pun merasa lelah, kesal, atau melakukan kesalahan kecil." Jawaban paling tepat:',
       a: 'Sangat Setuju (agar terlihat sempurna).',
       b: 'Tidak Setuju / Kurang Setuju (jujur dan realistis sebagai manusia yang terus belajar).',
@@ -202,6 +202,132 @@
       best: 'a',
       tags: ['Objektivitas', 'Emotional Control (E)'],
       reason: 'Menyelesaikan perbedaan pendapat dengan data dan ketenangan emosi mencerminkan kedewasaan profesional yang tinggi.'
+    },
+    {
+      type: 'Uji Konsistensi (Pasangan Soal #1)',
+      prompt: 'Manakah kebiasaan yang lebih sering Anda lakukan saat menghadapi masalah baru yang rumit?',
+      a: 'Memetakan faktor penyebab secara sistematis dan mengecek data terkait sebelum memilih solusi.',
+      b: 'Mencoba-coba berbagai langkah secara acak tanpa perencanaan agar terlihat cepat bergerak.',
+      best: 'a',
+      tags: ['Konsistensi', 'Analytical (R)'],
+      reason: 'Harus konsisten dengan jawaban soal #1: profil analitis selalu memetakan akar masalah secara sistematis sebelum eksekusi.'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Saat jadwal proyek berubah mendadak karena prioritas baru dari manajemen:',
+      a: 'Saya segera menyesuaikan rencana kerja, menyusun ulang prioritas, dan mengomunikasikannya ke tim.',
+      b: 'Saya mengeluh cukup lama karena rencana awal yang sudah saya buat menjadi berantakan.',
+      best: 'a',
+      tags: ['Agility', 'Emotional Control (E)'],
+      reason: 'Adaptabilitas dan ketenangan menghadapi perubahan prioritas adalah indikator kuat kematangan profesional.'
+    },
+    {
+      type: 'SJT — Kepemimpinan & Akuntabilitas',
+      prompt: 'Sebuah proyek kelompok yang Anda koordinasikan terlambat 2 hari karena kesalahan estimasi waktu. Saat evaluasi, sikap Anda:',
+      a: 'Mengakui tanggung jawab atas estimasi yang meleset, memaparkan penyebabnya secara objektif, dan membawa rencana pencegahan.',
+      b: 'Menjelaskan bahwa keterlambatan sepenuhnya disebabkan satu anggota tim yang bekerja lambat.',
+      best: 'a',
+      tags: ['Ownership', 'Kerendahan Hati'],
+      reason: 'Pemimpin sejati mengambil akuntabilitas (ownership) dan fokus pada solusi perbaikan, bukan menyalahkan orang lain.'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Pilih lingkungan kerja yang paling membuat Anda berkembang:',
+      a: 'Lingkungan yang mendorong pembelajaran hal baru, kolaborasi erat, dan tantangan peningkatan kualitas.',
+      b: 'Lingkungan yang santai, minim target, dan tidak menuntut perubahan cara kerja.',
+      best: 'a',
+      tags: ['Growth Mindset', 'Achievement (A)'],
+      reason: 'Menunjukkan motivasi intrinsik yang tinggi untuk bertumbuh dan memberikan kontribusi maksimal.'
+    },
+    {
+      type: 'Jebakan Validitas (Lie Scale #2)',
+      prompt: 'Pernyataan skala sikap: "Saya selalu menyukai 100% setiap orang yang pernah saya temui tanpa pernah berbeda pendapat." Jawaban paling tepat:',
+      a: 'Sangat Setuju.',
+      b: 'Tidak Setuju / Netral (perbedaan pendapat hal wajar selama dikelola secara profesional).',
+      best: 'b',
+      tags: ['Validitas Tes', 'Anti-Faking'],
+      reason: 'Kalimat absolut ("100%", "selalu", "tidak pernah") adalah perangkap Lie Scale. Jawaban jujur & proporsional menunjukkan integritas psikometri.'
+    },
+    {
+      type: 'SJT — Prioritas Multi-Tugas',
+      prompt: 'Anda mendapat 3 permintaan mendesak sekaligus dari 3 divisi berbeda di pagi hari. Langkah paling tepat:',
+      a: 'Menilai urgensi & dampak masing-masing, menyepakati ekspektasi waktu secara transparan, lalu mengeksekusi sesuai prioritas.',
+      b: 'Mengerjakan ketiganya bersamaan tanpa komunikasi lalu melewatkan tenggat waktu semuanya.',
+      best: 'a',
+      tags: ['Organized (C)', 'Komunikasi'],
+      reason: 'Mengukur manajemen prioritas (C tinggi), transparansi komunikasi, dan keandalan eksekusi di bawah beban tinggi.'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Bagaimana cara Anda menjaga kualitas pekerjaan yang bersifat berulang?',
+      a: 'Membuat checklist standar atau skrip pengecekan otomatis agar tingkat kesalahan mendekati nol.',
+      b: 'Mengandalkan ingatan saja karena merasa sudah sering melakukannya.',
+      best: 'a',
+      tags: ['Detail (D)', 'Inovasi'],
+      reason: 'Memadukan ketelitian tinggi (D) dengan pola pikir sistematis & otomasi (Inovasi).'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Ketika rekan tim berhasil menyelesaikan tugas penting berkat bantuan data dari Anda:',
+      a: 'Saya ikut senang atas keberhasilan bersama tim dan tetap menghargai kontribusi seluruh anggota.',
+      b: 'Saya menekankan di rapat bahwa keberhasilan itu hampir seluruhnya karena peran saya.',
+      best: 'a',
+      tags: ['Kerendahan Hati', 'Kepedulian'],
+      reason: 'Mencerminkan kerendahan hati (Humility) dan fokus pada keberhasilan tim, bukan mencari pengakuan ego pribadi (Dimensi X rendah/seimbang).'
+    },
+    {
+      type: 'SJT — Eksperimen & Risiko Terukur',
+      prompt: 'Anda punya ide otomasi baru yang bisa memangkas waktu laporan dari 4 jam menjadi 15 menit, tetapi belum pernah dicoba tim. Tindakan terbaik:',
+      a: 'Membuat prototipe uji coba kecil, memvalidasi akurasi hasilnya dibanding metode lama, lalu mempresentasikannya ke tim.',
+      b: 'Langsung mengganti sistem lama secara penuh tanpa pengujian agar cepat terlihat hasilnya.',
+      best: 'a',
+      tags: ['Inovasi', 'Data-Driven (I)'],
+      reason: 'Inovasi yang bertanggung jawab selalu disertai pengujian & validasi akurasi—ideal untuk peran analitik dan teknologi.'
+    },
+    {
+      type: 'Uji Konsistensi (Pasangan Soal #4)',
+      prompt: 'Jika hasil kerja Anda mendapat catatan perbaikan yang cukup banyak dari reviewer:',
+      a: 'Saya berterima kasih atas detail masukannya, mencatat poin penting, dan segera menyempurnakan hasil kerja.',
+      b: 'Saya merasa reviewer terlalu mencari-cari kesalahan kecil pada pekerjaan saya.',
+      best: 'a',
+      tags: ['Konsistensi', 'Kerendahan Hati'],
+      reason: 'Harus konsisten dengan soal #4: tetap rendah hati, tidak defensif, dan melihat kritik sebagai bahan peningkatan kualitas.'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Pilih cara Anda menyelesaikan pekerjaan yang mendekati akhir hari namun tinggal sedikit lagi selesai:',
+      a: 'Menyelesaikan bagian krusial dan merapikan dokumentasi agar esok hari tim tidak terhambat.',
+      b: 'Meninggalkannya begitu saja meski data masih berantakan dan tanpa catatan progres.',
+      best: 'a',
+      tags: ['Finish Task (N)', 'Organized (C)'],
+      reason: 'Menunjukkan rasa tanggung jawab, ketuntasan kerja (N), dan kepedulian terhadap kelancaran kerja rekan lain.'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Dalam rapat lintas fungsi, ketika muncul ide bagus dari anggota tim yang paling junior:',
+      a: 'Saya mendukung ide tersebut secara objektif dan membantu mematangkannya agar bisa dijalankan.',
+      b: 'Saya meremehkannya karena merasa anggota yang lebih senior pasti punya ide lebih baik.',
+      best: 'a',
+      tags: ['Kerendahan Hati', 'Kolaborasi'],
+      reason: 'Menghargai ide berdasarkan kualitas dan data—bukan senioritas—adalah ciri pemimpin modern yang rendah hati.'
+    },
+    {
+      type: 'Uji Konsistensi (Pasangan Soal #6)',
+      prompt: 'Saat menghadapi kendala teknis yang solusinya belum ditemukan setelah 2 jam pencarian:',
+      a: 'Saya beristirahat sejenak, meninjau ulang hipotesis secara terstruktur, dan berdiskusi dengan rekan yang relevan.',
+      b: 'Saya langsung menyerah dan melaporkan bahwa masalah tersebut mustahil diselesaikan.',
+      best: 'a',
+      tags: ['Konsistensi', 'Ketangguhan'],
+      reason: 'Konsisten dengan soal #6: tangguh (grit), terstruktur, dan tidak ragu berkolaborasi secara cerdas saat menemui jalan buntu.'
+    },
+    {
+      type: 'Forced-Choice (PAPI Style)',
+      prompt: 'Pilih prinsip kerja yang paling Anda pegang teguh:',
+      a: 'Kecepatan kerja penting, namun akurasi, etika, dan kebermanfaatan bagi tim tidak boleh dikorbankan.',
+      b: 'Yang terpenting pekerjaan cepat terlihat selesai walau isinya belum diverifikasi kebenarannya.',
+      best: 'a',
+      tags: ['Integritas', 'Detail (D)'],
+      reason: 'Merangkum keseluruhan profil ideal: seimbang antara ketelitian, integritas, dan orientasi dampak nyata.'
     }
   ];
 
@@ -209,7 +335,7 @@
     id: 'personality',
     name: 'Psikotes Kepribadian & Sikap Kerja',
     shortName: 'Tes Kepribadian',
-    description: 'Panduan lengkap strategi tes kepribadian profesional: 5 Nilai Kerja Utama, Matriks PAPI Kostick, Big Five, DISC, & Simulasi 16 Soal Forced-Choice / SJT.',
+    description: 'Panduan lengkap strategi tes kepribadian profesional: 5 Nilai Kerja Utama, Matriks PAPI Kostick, Big Five, DISC, & Simulasi 30 Soal Forced-Choice, SJT, dan Uji Konsistensi.',
     CORE_VALUES,
     PAPI_MATRIX,
     BIG5_DISC,
